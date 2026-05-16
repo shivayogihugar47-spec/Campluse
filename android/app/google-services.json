@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1060233428111",
+    "project_id": "campulse-93fae",
+    "storage_bucket": "campulse-93fae.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1060233428111:android:98c533742fbc674aa104fa",
+        "android_client_info": {
+          "package_name": "com.campulse.app.campulse"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBV_Yv5X2qQzY1v10GYKnWwNCg99d-4y3Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

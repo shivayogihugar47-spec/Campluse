@@ -1,0 +1,57 @@
+import 'dart:io';
+
+void main() {
+  final file = File(r'C:\Users\LENOVO\AppData\Local\Pub\Cache\hosted\pub.dev\telephony-0.2.0\android\build.gradle');
+  final content = '''group 'com.shounakmulay.telephony'
+version '1.0-SNAPSHOT'
+
+buildscript {
+    ext.kotlin_version = '1.6.21'
+    repositories {
+        google()
+        mavenCentral()
+    }
+
+    dependencies {
+        classpath 'com.android.tools.build:gradle:4.1.3'
+        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:\$kotlin_version"
+    }
+}
+
+rootProject.allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+apply plugin: 'com.android.library'
+apply plugin: 'kotlin-android'
+
+android {
+    namespace "com.shounakmulay.telephony"
+    compileSdkVersion 31
+
+    kotlinOptions {
+        jvmTarget = "1.8"
+    }
+
+    sourceSets {
+        main.java.srcDirs += 'src/main/kotlin'
+    }
+    defaultConfig {
+        minSdkVersion 23
+    }
+    lintOptions {
+        disable 'InvalidPackage'
+    }
+}
+
+dependencies {
+    implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7:\$kotlin_version"
+    implementation 'androidx.annotation:annotation:1.3.0'
+}
+''';
+  file.writeAsStringSync(content);
+  print('Telephony build.gradle fixed successfully!');
+}

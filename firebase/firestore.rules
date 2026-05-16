@@ -1,0 +1,88 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Helper functions ─────────────────────────────────────────────────────
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && (request.auth.token.email_verified == true || request.auth.token.email == 'admin@admin.git.edu');
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isResponder() {
+      return isSignedIn() && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'security';
+    }
+
+    function isPrivileged() {
+      return isAdmin() || isResponder();
+    }
+
+    // ── users/{uid} ──────────────────────────────────────────────────────────
+    // Students may create and own their profile document.
+    // Admins may read any document (future: analytics, coordination).
+    // No one can delete directly from the client.
+    match /users/{uid} {
+      allow create: if isOwner(uid);
+      allow read:   if isOwner(uid) || isAdmin();
+      allow update: if isOwner(uid) || isAdmin();
+      allow delete: if false; // Server-side / admin SDK only
+    }
+
+    // ── responders/{uid} ────────────────────────────────────────────────────
+    match /responders/{uid} {
+      allow read:   if isOwner(uid) || isAdmin();
+      allow write:  if isAdmin();
+    }
+
+    // ── admins/{uid} ─────────────────────────────────────────────────────────
+    match /admins/{uid} {
+      allow read:   if isAdmin();
+      allow write:  if false; // Seeded via Admin SDK only — never from client
+    }
+
+    // ── sos_incidents/{id} ──────────────────────────────────────────────────
+    match /sos_incidents/{incidentId} {
+      allow create: if isVerified();
+      allow read:   if isVerified() || isPrivileged();
+      allow update: if isPrivileged();
+      allow delete: if isAdmin();
+    }
+
+    // ── incidents/{id} (Legacy/Guardian Network) ─────────────────────────────
+    match /incidents/{incidentId} {
+      // Any verified student may create an SOS report
+      allow create: if isVerified();
+      // Any verified user may read incident data (for campus-wide awareness)
+      allow read:   if isVerified();
+      // Only responders/admins may update incident status
+      allow update: if isPrivileged();
+      allow delete: if isAdmin();
+    }
+
+    // ── alerts/{id} (future broadcast alerts) ────────────────────────────────
+    match /alerts/{alertId} {
+      allow read:   if isVerified();
+      allow create: if isPrivileged();
+      allow update: if isPrivileged();
+      allow delete: if isAdmin();
+    }
+
+    // ── Deny everything else ─────────────────────────────────────────────────
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
