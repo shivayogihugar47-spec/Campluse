@@ -23,7 +23,6 @@ void main() {
           }
         }
       } catch (e) {
-        // Ignore JSON errors
       }
     }
   }
