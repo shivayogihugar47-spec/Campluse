@@ -33,21 +33,28 @@ class ProfileScreen extends ConsumerWidget {
           children: [
             _ProfessionalProfileHeader(user: user),
             _ProfessionalInfoSection(
-              title: 'Academic Credentials',
+              title: user.department == 'Citizen' ? 'Citizen Profile' : 'Academic Credentials',
               items: [
                 _InfoRow(label: 'Full Legal Name', value: user.fullName, icon: LucideIcons.user),
-                _InfoRow(label: 'Department', value: user.department, icon: LucideIcons.bookOpen),
-                _InfoRow(label: 'Academic Year', value: user.year, icon: LucideIcons.calendar),
-                _InfoRow(label: 'Institutional ID (USN)', value: user.usn, icon: LucideIcons.badgeCheck),
-                _InfoRow(label: 'Official Email', value: user.email, icon: LucideIcons.mail),
+                if (user.department != 'Citizen')
+                  _InfoRow(label: 'Department', value: user.department, icon: LucideIcons.bookOpen),
+                if (user.year != 'N/A')
+                  _InfoRow(label: 'Academic Year', value: user.year, icon: LucideIcons.calendar),
+                _InfoRow(
+                  label: user.department == 'Citizen' ? 'Citizen ID / Aadhaar' : 'Institutional ID (USN)',
+                  value: user.usn,
+                  icon: LucideIcons.badgeCheck,
+                ),
+                _InfoRow(label: user.department == 'Citizen' ? 'Primary Email' : 'Official Email', value: user.email, icon: LucideIcons.mail),
               ],
             ),
             _ProfessionalInfoSection(
-              title: 'Emergency Metadata',
+              title: 'Emergency Details',
               items: [
                 _InfoRow(label: 'Emergency Contact', value: user.emergencyContact, icon: LucideIcons.phoneCall),
                 _InfoRow(label: 'Blood Group', value: user.bloodGroup, icon: LucideIcons.droplet),
-                _InfoRow(label: 'Residence Type', value: user.residenceType.name.toUpperCase(), icon: LucideIcons.home),
+                if (user.department != 'Citizen')
+                  _InfoRow(label: 'Residence Type', value: user.residenceType.name.toUpperCase(), icon: LucideIcons.home),
               ],
             ),
             const SizedBox(height: 32),

@@ -84,24 +84,25 @@ class InstitutionEmailValidatorService {
 
     // ── 2. Registry lookup ─────────────────────────────────────────────────
     final config = InstitutionRegistry.findByDomain(domain);
-    if (config == null) {
-      return InstitutionValidationResult.invalid(
-          'This email domain is not approved. '
-          'Please use your official institutional email address.');
-    }
+    final campusName = config?.campusName ?? 'Citizen Network';
 
-    // ── 3. Student-ID structural validation ───────────────────────────────
-    if (!config.studentIdPattern.hasMatch(localPart)) {
-      return InstitutionValidationResult.invalid(
-          'The student ID format in your email is not recognised. '
-          'Expected format: ${_buildFormatHint(config.campusName)}');
+    // ── 3. Student-ID validation (only enforced for known institutional subdomains) ──
+    if (config != null && 
+        config.fullDomain != 'gmail.com' && 
+        config.fullDomain != 'saftey.git.edu' && 
+        config.fullDomain != 'admin.git.edu') {
+      if (!config.studentIdPattern.hasMatch(localPart)) {
+        return InstitutionValidationResult.invalid(
+            'The student ID format in your email is not recognised. '
+            'Expected format: ${_buildFormatHint(config.campusName)}');
+      }
     }
 
     return InstitutionValidationResult.valid(
-      studentId: localPart.toUpperCase(),
+      studentId: localPart,
       normalizedEmail: email,
       domain: domain,
-      campusName: config.campusName,
+      campusName: campusName,
     );
   }
 

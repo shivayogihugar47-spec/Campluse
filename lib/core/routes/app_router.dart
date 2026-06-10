@@ -19,7 +19,10 @@ import '../../features/sos/presentation/screens/active_emergency_screen.dart';
 import '../../features/sos/presentation/screens/emergency_resolved_screen.dart';
 import '../../features/admin/presentation/screens/admin_dashboard_screen.dart';
 import '../../features/security/presentation/screens/security_dashboard_screen.dart';
+import '../../features/security/presentation/screens/responder_tracking_screen.dart';
 import '../../features/map/presentation/screens/campus_map_screen.dart';
+import '../../features/map/presentation/screens/safe_route_screen.dart';
+import '../../features/map/presentation/screens/crowd_heatmap_screen.dart';
 import '../../features/auth/domain/entities/app_user.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -39,7 +42,10 @@ abstract class AppRoutes {
   static const emergencyResolved = '/emergency-resolved';
   static const adminDashboard = '/admin-dashboard';
   static const securityDashboard = '/security-dashboard';
+  static const responderTracking = '/responder-tracking/:id';
   static const map = '/map';
+  static const safeRoute = '/safe-route';
+  static const crowdHeatmap = '/crowd-heatmap';
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -96,7 +102,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       return authState.when(
         // Still cold-starting → go to splash to show hydration animation
         initial: () => AppRoutes.splash,
-        loading: () => AppRoutes.splash,
+        loading: () {
+          if (isPublicRoute) return null;
+          return AppRoutes.splash;
+        },
 
         onboardingIncomplete: () {
           if (location == AppRoutes.onboarding) return null;
@@ -196,8 +205,23 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, __) => const SecurityDashboardScreen(),
       ),
       GoRoute(
+        path: AppRoutes.responderTracking,
+        builder: (_, state) {
+          final id = state.pathParameters['id']!;
+          return ResponderTrackingScreen(incidentId: id);
+        },
+      ),
+      GoRoute(
         path: AppRoutes.map,
         builder: (_, __) => const CampusMapScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.safeRoute,
+        builder: (_, __) => const SafeRouteScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.crowdHeatmap,
+        builder: (_, __) => const CrowdHeatmapScreen(),
       ),
     ],
   );

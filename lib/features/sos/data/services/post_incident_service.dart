@@ -17,7 +17,7 @@ class PostIncidentService {
             icon: '📄',
           ),
         ];
-      case 'Threat':
+      case 'Accident':
         return [
           SupportResource(
             title: 'Grief & Trauma Counseling',

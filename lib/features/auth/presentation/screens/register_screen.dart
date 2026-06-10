@@ -22,23 +22,33 @@ class RegisterScreen extends ConsumerStatefulWidget {
 
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _formKey = GlobalKey<FormBuilderState>();
+  final _emailController = TextEditingController();
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
+  bool _isSecurity = false;
   String _errorMessage = '';
 
-  static const _departments = [
-    'Computer Science & Engineering',
-    'Information Science & Engineering',
-    'Electronics & Communication',
-    'Mechanical Engineering',
-    'Civil Engineering',
-    'Electrical & Electronics',
-    'Artificial Intelligence & ML',
-    'Data Science',
-  ];
-  static const _years = ['1st Year', '2nd Year', '3rd Year', '4th Year'];
   static const _bloodGroups = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
-  static const _residenceTypes = ['Hostel', 'Day Scholar', 'PG / Rental'];
+
+  @override
+  void initState() {
+    super.initState();
+    _emailController.addListener(() {
+      final email = _emailController.text.trim().toLowerCase();
+      final isSec = email.endsWith('@saftey.git.edu');
+      if (_isSecurity != isSec) {
+        setState(() {
+          _isSecurity = isSec;
+        });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -98,7 +108,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       Expanded(
                         child: FormBuilderTextField(
                           name: 'usn',
-                          decoration: _buildInputDecoration('USN / ID', LucideIcons.badgeCheck),
+                          decoration: _buildInputDecoration(_isSecurity ? 'Badge / Guard ID' : 'Citizen ID / Aadhaar', LucideIcons.badgeCheck),
                           textCapitalization: TextCapitalization.characters,
                           textInputAction: TextInputAction.next,
                           enabled: !isLoading,
@@ -131,46 +141,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   ),
 
                   const SizedBox(height: 32),
-                  const SectionLabel('Academic Details'),
-                  FormBuilderDropdown<String>(
-                    name: 'department',
-                    decoration: _buildInputDecoration('Department', LucideIcons.bookOpen),
-                    enabled: !isLoading,
-                    items: _departments.map((d) => DropdownMenuItem(value: d, child: Text(d, style: const TextStyle(fontSize: 13)))).toList(),
-                    validator: FormBuilderValidators.required(errorText: 'Select department.'),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FormBuilderDropdown<String>(
-                          name: 'year',
-                          decoration: _buildInputDecoration('Year', LucideIcons.calendar),
-                          enabled: !isLoading,
-                          items: _years.map((y) => DropdownMenuItem(value: y, child: Text(y))).toList(),
-                          validator: FormBuilderValidators.required(errorText: 'Required.'),
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: FormBuilderDropdown<String>(
-                          name: 'residenceType',
-                          decoration: _buildInputDecoration('Residence', LucideIcons.home),
-                          enabled: !isLoading,
-                          items: _residenceTypes.map((r) => DropdownMenuItem(value: r, child: Text(r, style: const TextStyle(fontSize: 13)))).toList(),
-                          validator: FormBuilderValidators.required(errorText: 'Required.'),
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 32),
                   const SectionLabel('Login Credentials'),
                   FormBuilderTextField(
                     name: 'email',
-                    decoration: _buildInputDecoration('Institutional Email', LucideIcons.mail).copyWith(
-                      helperText: 'Must be your official college email.',
-                      helperStyle: const TextStyle(fontSize: 11),
+                    controller: _emailController,
+                    decoration: _buildInputDecoration('Email Address', LucideIcons.mail).copyWith(
+                      helperText: _isSecurity
+                          ? 'Security Domain Detected (@saftey.git.edu)'
+                          : 'Use your primary personal or official email.',
+                      helperStyle: TextStyle(
+                        fontSize: 11,
+                        color: _isSecurity ? AppColors.primary : AppColors.textMuted,
+                      ),
                     ),
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
@@ -262,30 +244,26 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     if (!(_formKey.currentState?.saveAndValidate() ?? false)) return;
 
     final v = _formKey.currentState!.value;
-    final email = (v['email'] as String).trim().toLowerCase();
+    final email = _emailController.text.trim().toLowerCase();
 
     final validationResult = InstitutionEmailValidatorService.validate(email);
+    final isSecurity = email.endsWith('@saftey.git.edu');
 
-    final residenceStr = v['residenceType'] as String;
-    final residenceType = residenceStr == 'Hostel'
-        ? ResidenceType.hostel
-        : residenceStr == 'PG / Rental'
-            ? ResidenceType.pg
-            : ResidenceType.dayScholar;
+    final usnRaw = (v['usn'] as String? ?? '').trim();
 
     final user = AppUser(
       uid: '',
       email: email,
       normalizedEmail: validationResult.normalizedEmail ?? email,
-      institutionalDomain: validationResult.domain ?? '',
-      studentId: validationResult.studentId ?? '',
+      institutionalDomain: validationResult.domain ?? 'gmail.com',
+      studentId: validationResult.studentId ?? usnRaw.toUpperCase(),
       fullName: (v['fullName'] as String).trim(),
-      usn: (v['usn'] as String).trim().toUpperCase(),
-      department: v['department'] as String,
-      year: v['year'] as String,
+      usn: usnRaw.toUpperCase(),
+      department: isSecurity ? 'Campus Security' : 'Citizen',
+      year: 'N/A',
       bloodGroup: v['bloodGroup'] as String,
       emergencyContact: v['emergencyContact'] as String,
-      residenceType: residenceType,
+      residenceType: ResidenceType.dayScholar,
     );
 
     ref.read(authNotifierProvider.notifier).register(user: user, password: v['password'] as String);

@@ -66,5 +66,11 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Campulse requires microphone access to record and transmit emergency distress voice messages directly to KLS GIT campus security.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Campulse requires your location to guide responders to your exact position during an active campus emergency.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Campulse requires your location in the background for continuous security monitoring and automated fall detection.</string>
 </dict>
 </plist>

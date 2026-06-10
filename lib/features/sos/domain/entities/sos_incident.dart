@@ -24,6 +24,8 @@ class SosIncident {
   final GeoPoint? location;
   final String? assignedResponderId;
   final bool isSilentMode;
+  final String priority; // P1=Critical, P2=High, P3=Medium, P4=Low
+  final bool escalatedToAll; // true when escalation timer fired with no ACK
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? resolvedAt;
@@ -39,6 +41,8 @@ class SosIncident {
     this.location,
     this.assignedResponderId,
     this.isSilentMode = false,
+    this.priority = 'P3',
+    this.escalatedToAll = false,
     required this.createdAt,
     required this.updatedAt,
     this.resolvedAt,
@@ -48,6 +52,8 @@ class SosIncident {
     SosState? status,
     GeoPoint? location,
     String? assignedResponderId,
+    String? priority,
+    bool? escalatedToAll,
     DateTime? updatedAt,
     DateTime? resolvedAt,
   }) {
@@ -62,6 +68,8 @@ class SosIncident {
       location: location ?? this.location,
       assignedResponderId: assignedResponderId ?? this.assignedResponderId,
       isSilentMode: isSilentMode,
+      priority: priority ?? this.priority,
+      escalatedToAll: escalatedToAll ?? this.escalatedToAll,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       resolvedAt: resolvedAt ?? this.resolvedAt,

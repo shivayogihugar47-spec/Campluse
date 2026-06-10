@@ -1,0 +1,1 @@
+# Place offline pre-cached leaflet/flutter_map map tiles in this directory following {z}/{x}/{y}.png naming layout.

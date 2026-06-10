@@ -11,17 +11,42 @@ class SafetyIntelligenceService {
 
   // Configuration for fall detection
   static const double _fallThreshold = 30.0; // Rapid acceleration change
-  static const double _impactThreshold = 40.0; // Sudden stop
+  static const double _crashThreshold = 50.0; // Sudden extreme impact (vehicle crash)
+  static const double _freeFallThreshold = 2.0; // Near zero gravity
+  
+  int _freeFallTickCount = 0;
 
   void startMonitoring() {
-    _sensorSubscription = accelerometerEventStream().listen((event) {
+    // Crucial Performance Fix: Push the sampling rate throttle down to the Native Android OS 
+    // level instead of throttling in Dart. 300ms = 3.3 FPS (Zero UI lag).
+    _sensorSubscription = accelerometerEventStream(
+      samplingPeriod: const Duration(milliseconds: 300)
+    ).listen((event) {
       double acceleration = sqrt(
         event.x * event.x + event.y * event.y + event.z * event.z
       );
 
-      if (acceleration > _fallThreshold) {
-        // Possible fall or impact detected
+      // 1. High Impact / Vehicle Crash Detection
+      if (acceleration > _crashThreshold) {
+        print("[SENSORS] CRASH DETECTED: $acceleration");
         _fallController.add(true);
+      } 
+      // 2. Standard Fall Detection
+      else if (acceleration > _fallThreshold) {
+        print("[SENSORS] FALL DETECTED: $acceleration");
+        _fallController.add(true);
+      }
+      
+      // 3. Free Fall Detection (sustained near-zero gravity)
+      if (acceleration < _freeFallThreshold) {
+        _freeFallTickCount++;
+        if (_freeFallTickCount >= 2) { // Dropped for ~600ms minimum
+           print("[SENSORS] FREE FALL DETECTED");
+           _fallController.add(true);
+           _freeFallTickCount = 0;
+        }
+      } else {
+        _freeFallTickCount = 0;
       }
     });
   }

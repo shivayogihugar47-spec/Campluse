@@ -70,7 +70,9 @@ class AuthNotifier extends Notifier<AuthState> {
       return;
     }
 
-    if (!firebaseUser.emailVerified && firebaseUser.email != 'admin@admin.git.edu') {
+    if (!firebaseUser.emailVerified && 
+        firebaseUser.email != 'admin@admin.git.edu' && 
+        !(firebaseUser.email ?? '').endsWith('@saftey.git.edu')) {
       state = AuthState.emailVerificationPending(
         email: firebaseUser.email ?? '',
       );
@@ -152,6 +154,67 @@ class AuthNotifier extends Notifier<AuthState> {
               .collection('users')
               .doc(currentUser.uid)
               .set(adminSync.toJson(), SetOptions(merge: true));
+          await _handleAuthUser(currentUser);
+        }
+        return; 
+      } catch (e) {
+        state = AuthState.error(failure: AuthFailureMapper.fromGenericException(e));
+        return;
+      }
+    }
+
+    // ── Direct Security Guard Login Bypass (With Real Firebase Session) ──────────
+    if (email.trim().toLowerCase() == 'security@saftey.git.edu' && password == 'securityguard') {
+      try {
+        final repo = ref.read(authRepositoryProvider);
+        
+        try {
+          await repo.signIn(email: email, password: password);
+        } catch (e) {
+          final securityUser = AppUser(
+            uid: '', 
+            email: email,
+            normalizedEmail: email,
+            institutionalDomain: 'saftey.git.edu',
+            studentId: 'GUARD1',
+            fullName: 'Officer Vikram (G1)',
+            usn: 'GUARD001',
+            department: 'Campus Security',
+            year: 'N/A',
+            bloodGroup: 'O+',
+            emergencyContact: '911',
+            role: UserRole.security,
+            profileCompleted: true,
+            verificationCompleted: true,
+            createdAt: DateTime.now(),
+          );
+          await repo.signUp(user: securityUser, password: password);
+        }
+
+        final currentUser = FirebaseAuth.instance.currentUser;
+        if (currentUser != null) {
+          final securitySync = AppUser(
+            uid: currentUser.uid,
+            email: currentUser.email ?? email,
+            normalizedEmail: currentUser.email ?? email,
+            institutionalDomain: 'saftey.git.edu',
+            studentId: 'GUARD1',
+            fullName: 'Officer Vikram (G1)',
+            usn: 'GUARD001',
+            department: 'Campus Security',
+            year: 'N/A',
+            bloodGroup: 'O+',
+            emergencyContact: '911',
+            role: UserRole.security,
+            profileCompleted: true,
+            verificationCompleted: true,
+            createdAt: DateTime.now(),
+          );
+          await FirebaseFirestore.instance
+              .collection('users')
+              .doc(currentUser.uid)
+              .set(securitySync.toJson(), SetOptions(merge: true));
+          await _handleAuthUser(currentUser);
         }
         return; 
       } catch (e) {

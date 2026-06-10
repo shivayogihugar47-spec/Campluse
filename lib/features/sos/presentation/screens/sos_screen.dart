@@ -7,11 +7,13 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'dart:ui';
 import 'dart:math' as math;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../providers/sos_providers.dart';
 import '../../domain/entities/sos_incident.dart';
 import '../widgets/countdown_overlay.dart';
+import '../../data/services/sms_backup_service.dart';
 
 class SosScreen extends ConsumerWidget {
   const SosScreen({super.key});
@@ -19,6 +21,7 @@ class SosScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sosState = ref.watch(sosControllerProvider);
+    final isOffline = ref.watch(offlineModeProvider);
 
     // Auto-navigate if state changes to active
     ref.listen(sosControllerProvider, (previous, next) {
@@ -30,30 +33,37 @@ class SosScreen extends ConsumerWidget {
     });
 
     return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFC),
       body: Stack(
         children: [
-          // 1. Background Gradient
-          Container(
-            decoration: const BoxDecoration(
-              gradient: AppColors.emergencyGradient,
+          // 1. Professional clean background gradient
+          Positioned.fill(
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFFFFFFFF), Color(0xFFF1F5F9)],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
+              ),
             ),
           ),
 
           // 2. Main Content
           SafeArea(
             child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
               child: Column(
                 children: [
                   _Header(),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 28),
                   _EmergencyTypeSelector(),
-                  const SizedBox(height: 48),
+                  const SizedBox(height: 40),
                   _GiantSosCenterpiece(),
                   const SizedBox(height: 48),
-                  _TrustedContactsSection(),
-                  const SizedBox(height: 32),
-                  _SafetyNetworkFooter(),
+                  _InstitutionalContactsSection(),
+                  const SizedBox(height: 40),
                 ],
               ),
             ),
@@ -68,49 +78,73 @@ class SosScreen extends ConsumerWidget {
 }
 
 class _Header extends StatelessWidget {
+  const _Header({super.key});
+
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        IconButton(
-          icon: const Icon(LucideIcons.chevronLeft, color: Colors.white70),
-          onPressed: () => Navigator.of(context).pop(),
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+            boxShadow: [
+              BoxShadow(color: const Color(0xFF0F172A).withValues(alpha: 0.03), blurRadius: 10, offset: const Offset(0, 4)),
+            ],
+          ),
+          child: IconButton(
+            icon: const Icon(LucideIcons.chevronLeft, color: Color(0xFF0F172A)),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
         ),
         const Spacer(),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF06FFA5),
-                    shape: BoxShape.circle,
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+            boxShadow: [
+              BoxShadow(color: const Color(0xFF0F172A).withValues(alpha: 0.03), blurRadius: 10, offset: const Offset(0, 4)),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: const BoxDecoration(
+                      color: AppColors.sosSuccess,
+                      shape: BoxShape.circle,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                const Text(
-                  'Campus Security: ONLINE',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.5,
+                  const SizedBox(width: 8),
+                  const Text(
+                    'Emergency Response: ONLINE',
+                    style: TextStyle(
+                      color: Color(0xFF0F172A),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.5,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const Text(
-              'Avg. response: 3m 42s',
-              style: TextStyle(
-                color: Colors.white54,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
+                ],
               ),
-            ),
-          ],
+              const SizedBox(height: 2),
+              const Text(
+                'Avg. response: 3m 42s',
+                style: TextStyle(
+                  color: Color(0xFF64748B),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -132,10 +166,10 @@ class _EmergencyTypeSelector extends ConsumerWidget {
           onTap: () => ref.read(sosControllerProvider.notifier).selectEmergencyType('Medical'),
         ),
         _TypeCard(
-          icon: LucideIcons.shieldAlert,
-          label: 'Threat',
-          isSelected: selectedType == 'Threat',
-          onTap: () => ref.read(sosControllerProvider.notifier).selectEmergencyType('Threat'),
+          icon: LucideIcons.car,
+          label: 'Accident',
+          isSelected: selectedType == 'Accident',
+          onTap: () => ref.read(sosControllerProvider.notifier).selectEmergencyType('Accident'),
         ),
         _TypeCard(
           icon: LucideIcons.flame,
@@ -144,10 +178,10 @@ class _EmergencyTypeSelector extends ConsumerWidget {
           onTap: () => ref.read(sosControllerProvider.notifier).selectEmergencyType('Fire'),
         ),
         _TypeCard(
-          icon: LucideIcons.messageCircle,
-          label: 'Talk',
-          isSelected: selectedType == 'Talk',
-          onTap: () => ref.read(sosControllerProvider.notifier).selectEmergencyType('Talk'),
+          icon: LucideIcons.mic,
+          label: 'Record Msg',
+          isSelected: selectedType == 'Record Msg',
+          onTap: () => ref.read(sosControllerProvider.notifier).selectEmergencyType('Record Msg'),
         ),
       ],
     );
@@ -169,48 +203,49 @@ class _TypeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(24),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                width: 76,
-                height: 76,
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: GestureDetector(
+          onTap: onTap,
+          child: Column(
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.symmetric(vertical: 16),
                 decoration: BoxDecoration(
-                  color: isSelected 
-                      ? Colors.white.withOpacity(0.2) 
-                      : Colors.white.withOpacity(0.05),
+                  color: isSelected ? AppColors.sosRed : Colors.white,
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(
-                    color: isSelected 
-                        ? Colors.white.withOpacity(0.4) 
-                        : Colors.white.withOpacity(0.1),
+                    color: isSelected ? AppColors.sosRed : const Color(0xFFE2E8F0),
                     width: 1.5,
                   ),
+                  boxShadow: isSelected
+                      ? [BoxShadow(color: AppColors.sosRed.withValues(alpha: 0.3), blurRadius: 15, offset: const Offset(0, 5))]
+                      : [BoxShadow(color: const Color(0xFF0F172A).withValues(alpha: 0.02), blurRadius: 10, offset: const Offset(0, 4))],
                 ),
-                child: Icon(
-                  icon,
-                  color: isSelected ? Colors.white : Colors.white60,
-                  size: 28,
+                child: Center(
+                  child: Icon(
+                    icon,
+                    color: isSelected ? Colors.white : const Color(0xFF64748B),
+                    size: 26,
+                  ),
                 ),
               ),
-            ),
+              const SizedBox(height: 8),
+              Text(
+                label,
+                style: TextStyle(
+                  color: isSelected ? const Color(0xFF0F172A) : const Color(0xFF64748B),
+                  fontSize: 12,
+                  fontWeight: isSelected ? FontWeight.w900 : FontWeight.w600,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
-          Text(
-            label,
-            style: TextStyle(
-              color: isSelected ? Colors.white : Colors.white54,
-              fontSize: 12,
-              fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -221,6 +256,7 @@ class _GiantSosCenterpiece extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final sosState = ref.watch(sosControllerProvider);
     final holdProgress = ref.watch(sosControllerProvider.notifier).holdProgress;
+    final selectedType = ref.watch(sosControllerProvider.notifier).selectedType;
     final isHolding = sosState == SosState.holding;
 
     return Column(
@@ -241,18 +277,18 @@ class _GiantSosCenterpiece extends ConsumerWidget {
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
-                        color: AppColors.sosCoral.withOpacity(0.4),
-                        blurRadius: 40,
-                        spreadRadius: 10,
+                        color: AppColors.sosRed.withValues(alpha: 0.25),
+                        blurRadius: 50,
+                        spreadRadius: 15,
                       ),
                     ],
                   ),
                 ).animate(onPlay: (c) => c.repeat()).scale(
                   begin: const Offset(1.0, 1.0),
-                  end: const Offset(1.05, 1.05),
-                  duration: 3000.ms,
+                  end: const Offset(1.08, 1.08),
+                  duration: 2500.ms,
                   curve: Curves.easeInOut,
-                ).fadeIn(duration: 1500.ms).then().fadeOut(duration: 1500.ms),
+                ).fadeIn(duration: 1250.ms).then().fadeOut(duration: 1250.ms),
 
               // Progress Ring
               SizedBox(
@@ -261,7 +297,7 @@ class _GiantSosCenterpiece extends ConsumerWidget {
                 child: CustomPaint(
                   painter: _HoldProgressPainter(
                     progress: holdProgress,
-                    color: const Color(0xFF06FFA5),
+                    color: AppColors.sosSuccess,
                   ),
                 ),
               ),
@@ -272,28 +308,32 @@ class _GiantSosCenterpiece extends ConsumerWidget {
                 width: isHolding ? 290 : 280,
                 height: isHolding ? 290 : 280,
                 decoration: BoxDecoration(
-                  color: isHolding ? AppColors.sosRed : AppColors.sosCoral,
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFFF3B3B), Color(0xFFB91C1C)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.3),
-                      blurRadius: 20,
-                      offset: const Offset(0, 10),
+                      color: Colors.red.withValues(alpha: 0.4),
+                      blurRadius: 30,
+                      offset: const Offset(0, 15),
                     ),
                   ],
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(
-                      LucideIcons.alertTriangle,
+                    Icon(
+                      selectedType == 'Record Msg' ? LucideIcons.mic : LucideIcons.alertTriangle,
                       color: Colors.white,
                       size: 64,
                     ),
                     const SizedBox(height: 16),
-                    const Text(
-                      '🚨 SOS',
-                      style: TextStyle(
+                    Text(
+                      selectedType == 'Record Msg' ? '🎙️ RECORD' : '🚨 SOS',
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 42,
                         fontWeight: FontWeight.w900,
@@ -302,9 +342,11 @@ class _GiantSosCenterpiece extends ConsumerWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      isHolding ? 'HOLDING...' : 'Hold to Alert',
+                      isHolding 
+                        ? (selectedType == 'Record Msg' ? 'RECORDING AUDIO...' : 'HOLDING...') 
+                        : (selectedType == 'Record Msg' ? 'Hold to Record Msg' : 'Hold to Alert'),
                       style: TextStyle(
-                        color: Colors.white.withOpacity(0.8),
+                        color: Colors.white.withValues(alpha: 0.9),
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
                       ),
@@ -313,18 +355,18 @@ class _GiantSosCenterpiece extends ConsumerWidget {
                 ),
               ).animate(onPlay: (c) => c.repeat()).scale(
                 begin: const Offset(1.0, 1.0),
-                end: const Offset(1.03, 1.03),
-                duration: 3000.ms,
+                end: const Offset(1.02, 1.02),
+                duration: 2500.ms,
                 curve: Curves.easeInOut,
               ),
             ],
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 28),
         const Text(
-          'Press and hold for 2 seconds to confirm',
+          'Press and hold for 2 seconds to confirm broadcast',
           style: TextStyle(
-            color: Colors.white38,
+            color: Color(0xFF64748B),
             fontSize: 13,
             fontWeight: FontWeight.w600,
           ),
@@ -349,7 +391,7 @@ class _HoldProgressPainter extends CustomPainter {
     
     final paint = Paint()
       ..color = color
-      ..strokeWidth = 8
+      ..strokeWidth = 10
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
 
@@ -368,224 +410,146 @@ class _HoldProgressPainter extends CustomPainter {
   }
 }
 
-class _TrustedContactsSection extends StatelessWidget {
+class _InstitutionalContactsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'TRUSTED CONTACTS',
+        Text(
+          'EMERGENCY HELPLINES',
           style: TextStyle(
-            color: Colors.white38,
+            color: const Color(0xFF0F172A).withValues(alpha: 0.4),
             fontSize: 11,
             fontWeight: FontWeight.w900,
-            letterSpacing: 1.5,
+            letterSpacing: 2,
           ),
         ),
         const SizedBox(height: 16),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            _ContactAvatar(name: 'Mom', isOnline: true),
-            _ContactAvatar(name: 'Roommate', isOnline: true),
-            _ContactAvatar(name: 'RA Sarah', isOnline: false),
-            _AddContactButton(),
-          ],
+        _ContactCard(
+          name: 'City Security Officer',
+          role: 'Immediate Response • 24/7 Command',
+          icon: LucideIcons.shieldAlert,
+          iconColor: AppColors.sosRed,
+          phoneNumber: '112',
+        ),
+        const SizedBox(height: 12),
+        _ContactCard(
+          name: 'CSO Officer Ramesh',
+          role: 'Chief Security Officer • Quick Response',
+          icon: LucideIcons.userCheck,
+          iconColor: AppColors.accent,
+          phoneNumber: '112',
+        ),
+        const SizedBox(height: 12),
+        _ContactCard(
+          name: 'Police Emergency Dispatch',
+          role: 'Local Law Enforcement Relay',
+          icon: LucideIcons.phoneCall,
+          iconColor: AppColors.sosSuccess,
+          phoneNumber: '112',
         ),
       ],
     );
   }
 }
 
-class _ContactAvatar extends StatelessWidget {
+class _ContactCard extends StatelessWidget {
   final String name;
-  final bool isOnline;
-
-  const _ContactAvatar({required this.name, required this.isOnline});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Stack(
-          children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.1),
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white12, width: 2),
-              ),
-              child: Center(
-                child: Text(
-                  name[0],
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              right: 2,
-              bottom: 2,
-              child: Container(
-                width: 14,
-                height: 14,
-                decoration: BoxDecoration(
-                  color: isOnline ? const Color(0xFF06FFA5) : Colors.grey,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.emergencyNavy, width: 2),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Text(
-          name,
-          style: const TextStyle(
-            color: Colors.white70,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _AddContactButton extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Container(
-          width: 64,
-          height: 64,
-          decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.05),
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(LucideIcons.plus, color: Colors.white38),
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Add',
-          style: TextStyle(
-            color: Colors.white38,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _SafetyNetworkFooter extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        _FooterAction(
-          icon: LucideIcons.mapPin,
-          label: 'Simulate Campus Incident',
-          desc: 'Report emergency at a specific spot',
-          onTap: () => _showSimulationMap(context),
-        ),
-        const SizedBox(height: 16),
-        _FooterAction(
-          icon: LucideIcons.navigation,
-          label: 'Walking Home Mode',
-          desc: 'Share live location for 30 min',
-          onTap: () {},
-        ),
-        const SizedBox(height: 16),
-        _FooterAction(
-          icon: LucideIcons.settings,
-          label: 'Emergency Settings',
-          desc: 'Manage triggers and contacts',
-          onTap: () {},
-        ),
-      ],
-    );
-  }
-}
-
-class _FooterAction extends StatelessWidget {
+  final String role;
   final IconData icon;
-  final String label;
-  final String desc;
-  final VoidCallback onTap;
+  final Color iconColor;
+  final String phoneNumber;
 
-  const _FooterAction({
+  const _ContactCard({
+    required this.name,
+    required this.role,
     required this.icon,
-    required this.label,
-    required this.desc,
-    required this.onTap,
+    required this.iconColor,
+    required this.phoneNumber,
   });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: ClipRRect(
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
         borderRadius: BorderRadius.circular(24),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-          child: Container(
-            padding: const EdgeInsets.all(20),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.03),
+            blurRadius: 15,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.05),
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: Colors.white.withOpacity(0.1)),
+              color: iconColor.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(18),
             ),
-            child: Row(
+            child: Icon(icon, color: iconColor, size: 24),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.05),
-                    borderRadius: BorderRadius.circular(16),
+                Text(
+                  name,
+                  style: const TextStyle(
+                    color: Color(0xFF0F172A),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
                   ),
-                  child: Icon(icon, color: Colors.white, size: 24),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        label,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        desc,
-                        style: TextStyle(
-                          color: Colors.white.withOpacity(0.5),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
+                const SizedBox(height: 2),
+                Text(
+                  role,
+                  style: const TextStyle(
+                    color: Color(0xFF64748B),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                const Icon(LucideIcons.chevronRight, color: Colors.white24),
               ],
             ),
           ),
-        ),
+          const SizedBox(width: 12),
+          IconButton(
+            onPressed: () async {
+              final uri = Uri.parse('tel:$phoneNumber');
+              if (await canLaunchUrl(uri)) {
+                await launchUrl(uri);
+              } else {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text("Could not launch call to $phoneNumber"),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
+              }
+            },
+            icon: const Icon(LucideIcons.phone, color: AppColors.sosSuccess, size: 22),
+            style: IconButton.styleFrom(
+              backgroundColor: AppColors.sosSuccess.withValues(alpha: 0.12),
+              padding: const EdgeInsets.all(12),
+            ),
+          ),
+        ],
       ),
-    );
+    ).animate().fadeIn().slideY(begin: 0.2);
   }
 }
 
@@ -605,6 +569,34 @@ class _SimulationMapDialog extends ConsumerStatefulWidget {
 
 class _SimulationMapDialogState extends ConsumerState<_SimulationMapDialog> {
   final MapController _mapController = MapController();
+  
+  final List<List<LatLng>> _maskHole = [
+    [LatLng(-90, -180), LatLng(90, -180), LatLng(90, 180), LatLng(-90, 180)],
+    [
+      LatLng(15.8164926, 74.4886698),
+      LatLng(15.8164703, 74.4887306),
+      LatLng(15.8163016, 74.4892520),
+      LatLng(15.8154166, 74.4891913),
+      LatLng(15.8151120, 74.4891581),
+      LatLng(15.8151249, 74.4886886),
+      LatLng(15.8145436, 74.4887199),
+      LatLng(15.8145205, 74.4882900),
+      LatLng(15.8145048, 74.4881310),
+      LatLng(15.8145118, 74.4880339),
+      LatLng(15.8145955, 74.4879261),
+      LatLng(15.8145571, 74.4878706),
+      LatLng(15.8145158, 74.4877822),
+      LatLng(15.8144693, 74.4878063),
+      LatLng(15.8142964, 74.4868326),
+      LatLng(15.8138913, 74.4868863),
+      LatLng(15.8138809, 74.4857490),
+      LatLng(15.8158177, 74.4856972),
+      LatLng(15.8160797, 74.4875085),
+      LatLng(15.8161442, 74.4883024),
+      LatLng(15.8165416, 74.4883937),
+      LatLng(15.8164926, 74.4886698),
+    ],
+  ];
   
   void _simulateIncident(LatLng position) {
     showModalBottomSheet(
@@ -631,10 +623,10 @@ class _SimulationMapDialogState extends ConsumerState<_SimulationMapDialog> {
                   Navigator.pop(context); // close dialog
                   ref.read(sosControllerProvider.notifier).triggerSimulatedSOS(position.latitude, position.longitude, 'SECURITY');
                 }),
-                _SimTypeBtn(icon: LucideIcons.zap, label: 'FIRE', color: Colors.orangeAccent, onTap: () {
+                _SimTypeBtn(icon: LucideIcons.mic, label: 'RECORD MSG', color: Colors.purpleAccent, onTap: () {
                   Navigator.pop(context); // close sheet
                   Navigator.pop(context); // close dialog
-                  ref.read(sosControllerProvider.notifier).triggerSimulatedSOS(position.latitude, position.longitude, 'FIRE');
+                  ref.read(sosControllerProvider.notifier).triggerSimulatedSOS(position.latitude, position.longitude, 'Record Msg');
                 }),
                 _SimTypeBtn(icon: LucideIcons.activity, label: 'MEDICAL', color: Colors.blueAccent, onTap: () {
                   Navigator.pop(context); // close sheet
@@ -663,23 +655,29 @@ class _SimulationMapDialogState extends ConsumerState<_SimulationMapDialog> {
           FlutterMap(
             mapController: _mapController,
             options: MapOptions(
-              initialCenter: LatLng(15.8230, 74.4850),
+              initialCenter: LatLng(15.8152, 74.4875),
               initialZoom: 16.5,
+              maxZoom: 19,
+              minZoom: 14.5,
+              cameraConstraint: CameraConstraint.contain(
+                bounds: LatLngBounds(LatLng(15.8120, 74.4840), LatLng(15.8180, 74.4910)),
+              ),
               onLongPress: (tapPosition, point) => _simulateIncident(point),
             ),
             children: [
               TileLayer(
                 urlTemplate: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+                subdomains: const ['a', 'b', 'c'],
                 userAgentPackageName: 'com.campulse',
               ),
               PolygonLayer(
                 polygons: [
                   Polygon(
-                    points: [LatLng(-90, -180), LatLng(90, -180), LatLng(90, 180), LatLng(-90, 180)],
-                    holePointsList: [[
-                      LatLng(15.8280, 74.4820), LatLng(15.8280, 74.4880), LatLng(15.8180, 74.4880), LatLng(15.8180, 74.4820),
-                    ]],
-                    color: Colors.white.withOpacity(0.6),
+                    points: _maskHole[0],
+                    holePointsList: [_maskHole[1]],
+                    color: Colors.white.withValues(alpha: 0.5),
+                    borderColor: Colors.blueAccent.withValues(alpha: 0.2),
+                    borderStrokeWidth: 2,
                   ),
                 ],
               ),
@@ -722,7 +720,7 @@ class _SimTypeBtn extends StatelessWidget {
           Container(
             width: 60,
             height: 60,
-            decoration: BoxDecoration(color: color.withOpacity(0.1), shape: BoxShape.circle, border: Border.all(color: color.withOpacity(0.3))),
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.1), shape: BoxShape.circle, border: Border.all(color: color.withValues(alpha: 0.3))),
             child: Icon(icon, color: color, size: 24),
           ),
           const SizedBox(height: 8),
@@ -732,3 +730,4 @@ class _SimTypeBtn extends StatelessWidget {
     );
   }
 }
+

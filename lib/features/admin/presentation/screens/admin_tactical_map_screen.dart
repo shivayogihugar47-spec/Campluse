@@ -4,18 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dart:ui';
+import 'package:geolocator/geolocator.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../sos/presentation/providers/sos_providers.dart';
 import '../../../sos/domain/entities/sos_incident.dart';
-
-// ── MOCK SECURITY GUARDS DATA ──────────────────────────────────────────────
-final mockRespondersProvider = Provider<List<Map<String, dynamic>>>((ref) => [
-  {'id': 'G1', 'name': 'Officer Vikram', 'location': LatLng(15.8155, 74.4875), 'status': 'Available'},
-  {'id': 'G2', 'name': 'Officer Anita', 'location': LatLng(15.8145, 74.4885), 'status': 'Patrolling'},
-  {'id': 'G3', 'name': 'Officer Rahul', 'location': LatLng(15.8160, 74.4865), 'status': 'Available'},
-]);
 
 class AdminTacticalMapScreen extends ConsumerStatefulWidget {
   const AdminTacticalMapScreen({super.key});
@@ -24,41 +20,63 @@ class AdminTacticalMapScreen extends ConsumerStatefulWidget {
   ConsumerState<AdminTacticalMapScreen> createState() => _AdminTacticalMapScreenState();
 }
 
+class _AdminHeatmapZone {
+  final LatLng center;
+  final double radius;
+  const _AdminHeatmapZone(this.center, this.radius);
+}
+
 class _AdminTacticalMapScreenState extends ConsumerState<AdminTacticalMapScreen> {
   final MapController _mapController = MapController();
-  
-  final List<List<LatLng>> _maskHole = [
-    [LatLng(-90, -180), LatLng(90, -180), LatLng(90, 180), LatLng(-90, 180)],
-    [
-      LatLng(15.8164926, 74.4886698),
-      LatLng(15.8164703, 74.4887306),
-      LatLng(15.8163016, 74.4892520),
-      LatLng(15.8154166, 74.4891913),
-      LatLng(15.8151120, 74.4891581),
-      LatLng(15.8151249, 74.4886886),
-      LatLng(15.8145436, 74.4887199),
-      LatLng(15.8145205, 74.4882900),
-      LatLng(15.8145048, 74.4881310),
-      LatLng(15.8145118, 74.4880339),
-      LatLng(15.8145955, 74.4879261),
-      LatLng(15.8145571, 74.4878706),
-      LatLng(15.8145158, 74.4877822),
-      LatLng(15.8144693, 74.4878063),
-      LatLng(15.8142964, 74.4868326),
-      LatLng(15.8138913, 74.4868863),
-      LatLng(15.8138809, 74.4857490),
-      LatLng(15.8158177, 74.4856972),
-      LatLng(15.8160797, 74.4875085),
-      LatLng(15.8161442, 74.4883024),
-      LatLng(15.8165416, 74.4883937),
-      LatLng(15.8164926, 74.4886698),
-    ],
+
+  static const _heatmapZones = [
+    _AdminHeatmapZone(LatLng(15.8497, 74.5003), 500),
+    _AdminHeatmapZone(LatLng(15.8510, 74.4975), 600),
+    _AdminHeatmapZone(LatLng(15.8480, 74.5030), 700),
+    _AdminHeatmapZone(LatLng(15.8540, 74.5120), 650),
+    _AdminHeatmapZone(LatLng(15.8430, 74.4980), 550),
+    _AdminHeatmapZone(LatLng(15.8460, 74.5055), 480),
+    _AdminHeatmapZone(LatLng(15.8503, 74.5010), 300),
   ];
+
+  bool _isUserUnderHeatmapZones(LatLng userLoc) {
+    for (final zone in _heatmapZones) {
+      final distance = Geolocator.distanceBetween(
+        userLoc.latitude,
+        userLoc.longitude,
+        zone.center.latitude,
+        zone.center.longitude,
+      );
+      if (distance <= zone.radius) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  String _findNearestResponderId(SosIncident incident, List<Map<String, dynamic>> responders) {
+    if (responders.isEmpty) return 'G1'; // Fallback
+    final studentLat = incident.location?.latitude ?? 15.8152;
+    final studentLng = incident.location?.longitude ?? 74.4875;
+    
+    double minDistance = double.infinity;
+    String nearestId = responders.first['id'];
+
+    for (var r in responders) {
+      final LatLng rLoc = r['location'];
+      final dist = const Distance().as(LengthUnit.Meter, LatLng(studentLat, studentLng), rLoc);
+      if (dist < minDistance) {
+        minDistance = dist;
+        nearestId = r['id'];
+      }
+    }
+    return nearestId;
+  }
 
   @override
   Widget build(BuildContext context) {
     final activeIncidents = ref.watch(allActiveIncidentsProvider);
-    final responders = ref.watch(mockRespondersProvider);
+    final responders = ref.watch(realSecurityRespondersProvider).value ?? [];
 
     return Scaffold(
       backgroundColor: const Color(0xFFF1F5F9),
@@ -67,29 +85,117 @@ class _AdminTacticalMapScreenState extends ConsumerState<AdminTacticalMapScreen>
           FlutterMap(
             mapController: _mapController,
             options: MapOptions(
-              initialCenter: LatLng(15.8152, 74.4875),
-              initialZoom: 16.5,
+              initialCenter: LatLng(15.8536, 74.5106),
+              initialZoom: 16.0,
               maxZoom: 19,
-              minZoom: 14.5,
-              cameraConstraint: CameraConstraint.contain(
-                bounds: LatLngBounds(LatLng(15.8120, 74.4840), LatLng(15.8180, 74.4910)),
-              ),
+              minZoom: 13.5,
             ),
             children: [
               TileLayer(
                 urlTemplate: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
                 subdomains: const ['a', 'b', 'c'],
-                userAgentPackageName: 'com.campulse.app',
+                userAgentPackageName: 'com.campulse.belagavi.admin',
               ),
 
-              PolygonLayer(
-                polygons: [
-                  Polygon(
-                    points: _maskHole[0],
-                    holePointsList: [_maskHole[1]],
-                    color: Colors.white.withOpacity(0.5),
-                    borderColor: Colors.blueAccent.withOpacity(0.2),
-                    borderStrokeWidth: 2,
+              // Live Heatmap Layer (Real-time Crowd Monitoring Feature)
+              StreamBuilder<QuerySnapshot>(
+                stream: FirebaseFirestore.instance.collection('crowd_tracking').snapshots(),
+                builder: (context, snapshot) {
+                  // ── Belagavi City Crowd Heatmap Fallback ──
+                  final belagaviFallback = CircleLayer(
+                    circles: [
+                      // St. Mary's High School
+                      CircleMarker(point: const LatLng(15.8497, 74.5003), color: Colors.redAccent.withValues(alpha: 0.35), borderStrokeWidth: 2, borderColor: Colors.redAccent, useRadiusInMeter: true, radius: 500),
+                      // Camp Road area
+                      CircleMarker(point: const LatLng(15.8510, 74.4975), color: Colors.orangeAccent.withValues(alpha: 0.32), borderStrokeWidth: 1.5, borderColor: Colors.orangeAccent, useRadiusInMeter: true, radius: 600),
+                      // Belagavi City Center
+                      CircleMarker(point: const LatLng(15.8480, 74.5030), color: Colors.yellowAccent.withValues(alpha: 0.25), borderStrokeWidth: 1.5, borderColor: Colors.yellowAccent, useRadiusInMeter: true, radius: 700),
+                      // Tilakwadi / Nehru Nagar
+                      CircleMarker(point: const LatLng(15.8540, 74.5120), color: Colors.orangeAccent.withValues(alpha: 0.28), borderStrokeWidth: 1.5, borderColor: Colors.orangeAccent, useRadiusInMeter: true, radius: 650),
+                      // Shahapur locality
+                      CircleMarker(point: const LatLng(15.8430, 74.4980), color: Colors.redAccent.withValues(alpha: 0.25), borderStrokeWidth: 1.5, borderColor: Colors.redAccent, useRadiusInMeter: true, radius: 550),
+                      // Belgaum Fort area
+                      CircleMarker(point: const LatLng(15.8460, 74.5055), color: Colors.deepOrangeAccent.withValues(alpha: 0.22), borderStrokeWidth: 1.5, borderColor: Colors.deepOrangeAccent, useRadiusInMeter: true, radius: 480),
+                      // Near St. Mary's School entrance
+                      CircleMarker(point: const LatLng(15.8503, 74.5010), color: Colors.redAccent.withValues(alpha: 0.38), borderStrokeWidth: 2, borderColor: Colors.redAccent, useRadiusInMeter: true, radius: 300),
+                    ],
+                  );
+
+                  if (!snapshot.hasData || snapshot.hasError) return belagaviFallback;
+                  final docs = snapshot.data!.docs;
+                  if (docs.isEmpty) return belagaviFallback;
+
+                  final List<CircleMarker> liveCircles = [];
+                  final List<Marker> liveUserDots = [];
+
+                  for (final doc in docs) {
+                    final data = doc.data() as Map<String, dynamic>;
+                    final loc = data['location'] as GeoPoint?;
+                    final name = data['name'] as String? ?? 'User';
+                    if (loc == null) continue;
+
+                    final userLoc = LatLng(loc.latitude, loc.longitude);
+                    
+                    // 1. Add density circle
+                    liveCircles.add(
+                      CircleMarker(
+                        point: userLoc,
+                        color: Colors.redAccent.withValues(alpha: 0.35),
+                        borderStrokeWidth: 2,
+                        borderColor: Colors.redAccent,
+                        useRadiusInMeter: true,
+                        radius: 400,
+                      ),
+                    );
+
+                    // 2. Add pulsing dot if under one of the heatmap zones
+                    if (_isUserUnderHeatmapZones(userLoc)) {
+                      liveUserDots.add(
+                        Marker(
+                          point: userLoc,
+                          width: 30,
+                          height: 30,
+                          child: _AdminCrowdUserDot(name: name),
+                        ),
+                      );
+                    }
+                  }
+                  
+                  return Stack(
+                    children: [
+                      CircleLayer(circles: [
+                        ...belagaviFallback.circles,
+                        ...liveCircles,
+                      ]),
+                      MarkerLayer(markers: liveUserDots),
+                    ],
+                  );
+                },
+              ),
+
+              // ── FIXED PINS FOR DEMO (Admin & Security) ───────────────────
+              MarkerLayer(
+                markers: [
+                  // Admin (Command Center) — near St. Mary's High School
+                  Marker(
+                    point: const LatLng(15.8536, 74.5106),
+                    width: 60,
+                    height: 60,
+                    child: const _PulsatingMarker(color: Colors.indigoAccent, icon: LucideIcons.radio),
+                  ),
+                  // Security Guard 1 — near Camp Post Office
+                  Marker(
+                    point: const LatLng(15.8515, 74.5085),
+                    width: 60,
+                    height: 60,
+                    child: const _PulsatingMarker(color: Colors.blueAccent, icon: LucideIcons.shield),
+                  ),
+                  // Security Guard 2 — near Methodist Church
+                  Marker(
+                    point: const LatLng(15.8550, 74.5125),
+                    width: 60,
+                    height: 60,
+                    child: const _PulsatingMarker(color: Colors.blueAccent, icon: LucideIcons.shield),
                   ),
                 ],
               ),
@@ -99,8 +205,8 @@ class _AdminTacticalMapScreenState extends ConsumerState<AdminTacticalMapScreen>
                 markers: responders.map((guard) {
                   return Marker(
                     point: guard['location'],
-                    width: 40,
-                    height: 40,
+                    width: 60,
+                    height: 60,
                     child: _GuardMarker(name: guard['name']),
                   );
                 }).toList(),
@@ -133,13 +239,13 @@ class _AdminTacticalMapScreenState extends ConsumerState<AdminTacticalMapScreen>
 
           _buildCampusBadge(),
           _buildFloatingControls(),
-          _buildIncidentFeed(activeIncidents.value ?? []),
+          _buildIncidentFeed(activeIncidents.value ?? [], responders),
         ],
       ),
     );
   }
 
-  Widget _buildIncidentFeed(List<SosIncident> incidents) {
+  Widget _buildIncidentFeed(List<SosIncident> incidents, List<Map<String, dynamic>> responders) {
     if (incidents.isEmpty) return const SizedBox.shrink();
     
     return Positioned(
@@ -158,9 +264,9 @@ class _AdminTacticalMapScreenState extends ConsumerState<AdminTacticalMapScreen>
               margin: const EdgeInsets.only(right: 12),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
-                color: const Color(0xFF0F172A).withOpacity(0.92),
+                color: const Color(0xFF0F172A).withValues(alpha: 0.92),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: isAssigned ? Colors.green.withOpacity(0.4) : Colors.redAccent.withOpacity(0.4)),
+                border: Border.all(color: isAssigned ? Colors.green.withValues(alpha: 0.4) : Colors.redAccent.withValues(alpha: 0.4)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -181,8 +287,9 @@ class _AdminTacticalMapScreenState extends ConsumerState<AdminTacticalMapScreen>
                   if (!isAssigned)
                     ElevatedButton(
                       onPressed: () async {
-                        // Dispatch nearest guard (G1 = Officer Vikram)
-                        await ref.read(sosRepositoryProvider).assignResponder(inc.incidentId, 'G1');
+                        // Dispatch nearest guard dynamically
+                        final nearestId = _findNearestResponderId(inc, responders);
+                        await ref.read(sosRepositoryProvider).assignResponder(inc.incidentId, nearestId);
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.blueAccent,
@@ -190,7 +297,7 @@ class _AdminTacticalMapScreenState extends ConsumerState<AdminTacticalMapScreen>
                         minimumSize: const Size(0, 28),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
-                      child: const Text('DISPATCH', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
+                      child: const Text('DISPATCH CLOSEST', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
                     )
                   else
                     const Icon(LucideIcons.checkCircle, color: Colors.green, size: 20),
@@ -214,9 +321,9 @@ class _AdminTacticalMapScreenState extends ConsumerState<AdminTacticalMapScreen>
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.8),
+              color: Colors.white.withValues(alpha: 0.8),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white.withOpacity(0.2)),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
             ),
             child: const Row(
               mainAxisSize: MainAxisSize.min,
@@ -224,7 +331,7 @@ class _AdminTacticalMapScreenState extends ConsumerState<AdminTacticalMapScreen>
                 Icon(LucideIcons.shieldCheck, color: Colors.blueAccent, size: 18),
                 SizedBox(width: 10),
                 Text(
-                  'KLS GIT TACTICAL COMMAND',
+                  'BELAGAVI TACTICAL COMMAND',
                   style: TextStyle(color: Color(0xFF1E293B), fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 0.5),
                 ),
               ],
@@ -244,7 +351,7 @@ class _AdminTacticalMapScreenState extends ConsumerState<AdminTacticalMapScreen>
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 15, offset: const Offset(0, 5)),
+            BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 15, offset: const Offset(0, 5)),
           ],
         ),
         child: Column(
@@ -253,7 +360,7 @@ class _AdminTacticalMapScreenState extends ConsumerState<AdminTacticalMapScreen>
             const Divider(height: 1, indent: 8, endIndent: 8),
             _ControlButton(icon: LucideIcons.minus, onTap: () => _mapController.move(_mapController.camera.center, _mapController.camera.zoom - 1)),
             const Divider(height: 1, indent: 8, endIndent: 8),
-            _ControlButton(icon: LucideIcons.target, onTap: () => _mapController.move(LatLng(15.8152, 74.4875), 16.5)),
+            _ControlButton(icon: LucideIcons.target, onTap: () => _mapController.move(LatLng(15.8536, 74.5106), 16.0)),
           ],
         ),
       ),
@@ -330,7 +437,7 @@ class _StudentDistressMarkerState extends State<_StudentDistressMarker>
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: pulseColor.withOpacity(1 - _controller.value),
+                  color: pulseColor.withValues(alpha: 1 - _controller.value),
                   width: 2,
                 ),
               ),
@@ -346,7 +453,7 @@ class _StudentDistressMarkerState extends State<_StudentDistressMarker>
                     color: pulseColor,
                     shape: BoxShape.circle,
                     border: Border.all(color: Colors.white, width: 2),
-                    boxShadow: [BoxShadow(color: pulseColor.withOpacity(0.5), blurRadius: 8)],
+                    boxShadow: [BoxShadow(color: pulseColor.withValues(alpha: 0.5), blurRadius: 8)],
                   ),
                   child: Center(
                     child: Text(
@@ -359,7 +466,7 @@ class _StudentDistressMarkerState extends State<_StudentDistressMarker>
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF0F172A).withOpacity(0.85),
+                    color: const Color(0xFF0F172A).withValues(alpha: 0.85),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
@@ -370,7 +477,7 @@ class _StudentDistressMarkerState extends State<_StudentDistressMarker>
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                   decoration: BoxDecoration(
-                    color: pulseColor.withOpacity(0.85),
+                    color: pulseColor.withValues(alpha: 0.85),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
@@ -379,6 +486,66 @@ class _StudentDistressMarkerState extends State<_StudentDistressMarker>
                   ),
                 ),
               ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _PulsatingMarker extends StatefulWidget {
+  final Color color;
+  final IconData icon;
+  const _PulsatingMarker({required this.color, required this.icon});
+
+  @override
+  State<_PulsatingMarker> createState() => _PulsatingMarkerState();
+}
+
+class _PulsatingMarkerState extends State<_PulsatingMarker> with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500))..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        return Stack(
+          alignment: Alignment.center,
+          children: [
+            Container(
+              width: 60 * _controller.value,
+              height: 60 * _controller.value,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: widget.color.withValues(alpha: 1 - _controller.value),
+                  width: 2,
+                ),
+              ),
+            ),
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: widget.color,
+                shape: BoxShape.circle,
+                boxShadow: [BoxShadow(color: widget.color.withValues(alpha: 0.5), blurRadius: 8)],
+              ),
+              child: Icon(widget.icon, color: Colors.white, size: 16),
             ),
           ],
         );
@@ -406,6 +573,44 @@ class _ControlButton extends StatelessWidget {
           alignment: Alignment.center,
           child: Icon(icon, color: const Color(0xFF475569), size: 22),
         ),
+      ),
+    );
+  }
+}
+
+// Tiny pulsing dot representing registered users in admin view
+class _AdminCrowdUserDot extends StatelessWidget {
+  final String name;
+  const _AdminCrowdUserDot({required this.name});
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: name,
+      child: Center(
+        child: Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(
+            color: Colors.redAccent,
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white, width: 1.5),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.redAccent.withOpacity(0.8),
+                blurRadius: 5,
+                spreadRadius: 1.5,
+              ),
+            ],
+          ),
+        )
+            .animate(onPlay: (controller) => controller.repeat(reverse: true))
+            .scale(
+              begin: const Offset(0.7, 0.7),
+              end: const Offset(1.3, 1.3),
+              duration: 1000.ms,
+              curve: Curves.easeInOut,
+            ),
       ),
     );
   }

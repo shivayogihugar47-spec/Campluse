@@ -76,6 +76,35 @@ class SosRepositoryImpl implements SosRepository {
   }
 
   @override
+  Future<void> updateResponderLiveLocation(String incidentId, SosTrackingLocation location) {
+    final model = SosTrackingLocationModel(
+      latitude: location.latitude,
+      longitude: location.longitude,
+      speed: location.speed,
+      timestamp: location.timestamp,
+    );
+
+    return _firestore
+        .collection('sos_tracking')
+        .doc(incidentId)
+        .collection('responder_locations')
+        .add(model.toMap());
+  }
+
+  @override
+  Stream<List<SosTrackingLocation>> watchResponderTrackingLocations(String incidentId) {
+    return _firestore
+        .collection('sos_tracking')
+        .doc(incidentId)
+        .collection('responder_locations')
+        .orderBy('timestamp', descending: true)
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+            .map((doc) => SosTrackingLocationModel.fromMap(doc.data()))
+            .toList());
+  }
+
+  @override
   Future<void> cancelIncident(String incidentId) {
     return updateIncidentStatus(incidentId, SosState.cancelled);
   }
@@ -83,6 +112,11 @@ class SosRepositoryImpl implements SosRepository {
   @override
   Future<void> resolveIncident(String incidentId) {
     return updateIncidentStatus(incidentId, SosState.resolved);
+  }
+
+  @override
+  Future<void> deleteIncident(String incidentId) async {
+    await _firestore.collection('sos_incidents').doc(incidentId).delete();
   }
   
   @override
@@ -121,13 +155,17 @@ class SosRepositoryImpl implements SosRepository {
   
   @override
   Stream<List<SosIncident>> watchAllActiveIncidents() {
+    // NOTE: Avoiding whereIn compound query to prevent missing Firestore index errors.
+    // Fetching all non-resolved, non-cancelled incidents via a simple inequality filter.
     return _firestore
         .collection('sos_incidents')
-        .where('status', isEqualTo: 'active')
         .snapshots()
         .map((snapshot) {
           final incidents = snapshot.docs
             .map((doc) => SosIncidentModel.fromFirestore(doc))
+            .where((inc) =>
+                inc.status != SosState.resolved &&
+                inc.status != SosState.cancelled)
             .toList();
           incidents.sort((a, b) => b.createdAt.compareTo(a.createdAt));
           return incidents;

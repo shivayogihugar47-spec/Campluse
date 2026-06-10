@@ -83,6 +83,7 @@ class AuthRepositoryImpl implements AuthRepository {
         skipVerification = true;
       } else if (user.normalizedEmail.endsWith('@saftey.git.edu')) {
         finalRole = UserRole.security;
+        skipVerification = true;
       }
 
       final now = DateTime.now();

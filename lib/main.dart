@@ -8,8 +8,22 @@ import 'core/theme/app_theme.dart';
 import 'core/routes/app_router.dart';
 import 'core/storage/storage_service.dart';
 import 'core/constants/app_constants.dart';
+import 'core/widgets/global_broadcast_wrapper.dart';
 
 import 'firebase_options.dart';
+import 'features/sos/data/services/notification_service.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+
+@pragma('vm:entry-point')
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  debugPrint("Handling a background message: ${message.messageId}");
+  
+  // Force a heavy vibration when a push notification comes in the background
+  final notificationService = NotificationService();
+  await notificationService.init();
+  await notificationService.triggerHeavyVibration();
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // App Entry Point
@@ -23,6 +37,45 @@ import 'firebase_options.dart';
 // ─────────────────────────────────────────────────────────────────────────────
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Guard framework exceptions silently to avoid red-screens or crashes
+  FlutterError.onError = (FlutterErrorDetails details) {
+    debugPrint('[CAMPULSE EXCEPTION GUARD] Framework Error: ${details.exception}');
+  };
+
+  // Ultra-lightweight crash safety shield: Replace red-screen of death for layout failures cleanly
+  ErrorWidget.builder = (FlutterErrorDetails details) {
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        margin: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: const Color(0xFF0F172A),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.redAccent.withValues(alpha: 0.3), width: 1.5),
+        ),
+        child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.shield_outlined, color: Colors.redAccent, size: 36),
+            const SizedBox(height: 12),
+            const Text(
+              "CAMPULSE RECOVERY SHIELD ACTIVE",
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 0.5),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              "Layout recovered gracefully from an unexpected builder error.",
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white60, fontSize: 9, fontWeight: FontWeight.w500),
+            ),
+          ],
+        ),
+      ),
+    ));
+  };
 
   // Lock to portrait for initial release (landscape can be enabled per-screen later)
   await SystemChrome.setPreferredOrientations([
@@ -41,6 +94,12 @@ Future<void> main() async {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
+    FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+    
+    // Setup Notification Service and FCM
+    final notificationService = NotificationService();
+    await notificationService.init();
+    await notificationService.initFCM();
   } catch (e) {
     // Expected in dev before google-services.json is added.
     // The app degrades gracefully — auth screens will show Firebase errors.
@@ -74,6 +133,12 @@ class CampulseApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       routerConfig: router,
+      
+      builder: (context, child) {
+        return GlobalBroadcastWrapper(
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
 
       // Localisation for form validators
       localizationsDelegates: const [

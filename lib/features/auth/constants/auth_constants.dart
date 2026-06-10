@@ -78,6 +78,13 @@ class InstitutionRegistry {
       baseDomain: 'git.edu',
       studentIdPattern: RegExp(r'^[a-zA-Z0-9._-]+$', caseSensitive: false),
     ),
+    // ── Gmail — any gmail.com address is accepted ──────────────────────────
+    InstitutionConfig(
+      campusName: 'Gmail',
+      subdomain: 'gmail',
+      baseDomain: 'com',
+      studentIdPattern: RegExp(r'^[a-zA-Z0-9._%+\-]+$', caseSensitive: false),
+    ),
   ];
 
   /// Returns the matching config for a fully-qualified domain, or null.

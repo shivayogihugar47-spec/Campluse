@@ -85,27 +85,46 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              width: 100,
-              height: 100,
-              decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(28),
-              ),
-              child: const Icon(Icons.shield_rounded, size: 50, color: AppColors.primary),
-            ).animate().fadeIn(duration: 600.ms).scale(begin: const Offset(0.8, 0.8), curve: Curves.easeOutBack),
+                  width: 100,
+                  height: 100,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(28),
+                  ),
+                  child: const Icon(
+                    Icons.shield_rounded,
+                    size: 50,
+                    color: AppColors.primary,
+                  ),
+                )
+                .animate()
+                .fadeIn(duration: 600.ms)
+                .scale(
+                  begin: const Offset(0.8, 0.8),
+                  curve: Curves.easeOutBack,
+                ),
 
             const SizedBox(height: 24),
 
             const Text(
               'CAMPULSE',
-              style: TextStyle(color: AppColors.textPrimary, fontSize: 32, fontWeight: FontWeight.w900, letterSpacing: 2),
+              style: TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 32,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 2,
+              ),
             ).animate(delay: 300.ms).fadeIn().slideY(begin: 0.2),
 
             const SizedBox(height: 8),
 
             const Text(
               'Advanced Campus Safety',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 14, fontWeight: FontWeight.w500),
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+              ),
             ).animate(delay: 500.ms).fadeIn(),
 
             const SizedBox(height: 64),

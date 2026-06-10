@@ -60,6 +60,7 @@ const _$UserRoleEnumMap = {
   UserRole.responder: 'responder',
   UserRole.admin: 'admin',
   UserRole.coordinator: 'coordinator',
+  UserRole.security: 'security',
 };
 
 const _$ResidenceTypeEnumMap = {
